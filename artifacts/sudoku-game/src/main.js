@@ -1,11 +1,24 @@
 import { createBoard, findConflicts, isSolved, PUZZLES } from "./lib/sudoku.js";
+import { readSavedGame, writeSavedGame } from "./lib/game-storage.js";
 import "./index.css";
 
 const root = document.getElementById("root");
-let puzzle = PUZZLES[0];
-let board = createBoard(puzzle);
-let selected = null;
-let seconds = 0;
+const restoreResult = readSavedGame(() => window.localStorage, PUZZLES);
+let storageAvailable = restoreResult.status !== "unavailable";
+let saveNotice = {
+  empty: "Your progress saves automatically on this device.",
+  restored: "Welcome back — your last game is ready to continue.",
+  invalid: "The previous save was invalid. A fresh puzzle is ready.",
+  unavailable: "Auto-save is unavailable in this browser.",
+}[restoreResult.status];
+const restoredGame =
+  restoreResult.status === "restored" ? restoreResult.game : null;
+
+let puzzle = restoredGame?.puzzle ?? PUZZLES[0];
+let board = restoredGame?.board ?? createBoard(puzzle);
+let selected = restoredGame?.selected ?? null;
+let seconds = restoredGame?.seconds ?? 0;
+let hasRendered = false;
 
 const icons = {
   sparkle:
@@ -47,6 +60,32 @@ function getTimeLabel() {
   const minutes = String(Math.floor(seconds / 60)).padStart(2, "0");
   const remainder = String(seconds % 60).padStart(2, "0");
   return `${minutes}:${remainder}`;
+}
+
+function updateSaveNotice(message) {
+  saveNotice = message;
+  const notice = root.querySelector('[data-testid="status-autosave"]');
+  if (notice) notice.textContent = message;
+}
+
+function saveCurrentGame() {
+  const wasUnavailable = !storageAvailable;
+  const saved = writeSavedGame(() => window.localStorage, {
+    puzzleId: puzzle.id,
+    board,
+    selected,
+    seconds,
+  });
+  if (!saved) {
+    storageAvailable = false;
+    updateSaveNotice("Auto-save is unavailable in this browser.");
+    return;
+  }
+
+  storageAvailable = true;
+  if (wasUnavailable) {
+    updateSaveNotice("Auto-save is available again; your progress is saved.");
+  }
 }
 
 function renderCell(rowIndex, colIndex, value, conflicts) {
@@ -160,6 +199,10 @@ function renderCompletion(solved) {
 }
 
 function render() {
+  if (hasRendered && storageAvailable) {
+    saveNotice = "Progress saved on this device.";
+  }
+
   const conflicts = findConflicts(board);
   const solved = isSolved(board, puzzle);
   const givenCount = getGivenCount();
@@ -196,6 +239,8 @@ function render() {
             <p class="intro-copy">Settle in, find a rhythm, and let the next number come to you.</p>
           </div>
         </section>
+
+        <p class="save-notice" role="status" data-testid="status-autosave">${saveNotice}</p>
 
         <section class="game-layout" aria-label="Sudoku game">
           <div class="board-column">
@@ -269,6 +314,9 @@ function render() {
       )
       ?.focus({ preventScroll: true });
   }
+
+  hasRendered = true;
+  saveCurrentGame();
 }
 
 function enterDigit(digit) {
@@ -370,11 +418,15 @@ function handleKeyDown(event) {
 
 root.addEventListener("click", handleClick);
 window.addEventListener("keydown", handleKeyDown);
+window.addEventListener("pagehide", saveCurrentGame);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") saveCurrentGame();
+});
 render();
 
 window.setInterval(() => {
-  if (isSolved(board, puzzle)) return;
-  seconds += 1;
+  if (!isSolved(board, puzzle)) seconds += 1;
   const timer = root.querySelector('[data-testid="text-game-timer"]');
   if (timer) timer.textContent = getTimeLabel();
+  if (seconds % 5 === 0) saveCurrentGame();
 }, 1000);
