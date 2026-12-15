@@ -99,6 +99,148 @@ export const PUZZLES = puzzleDefinitions.map((definition) => {
   };
 });
 
+const DIFFICULTY_SETTINGS = {
+  Easy: { targetClues: 42, name: "A Gentle Start" },
+  Medium: { targetClues: 35, name: "Midday Break" },
+  Hard: { targetClues: 29, name: "The Daily Grid" },
+};
+
+function shuffled(values) {
+  const result = [...values];
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
+  }
+  return result;
+}
+
+function createSolution() {
+  const bands = shuffled([0, 1, 2]);
+  const rows = bands.flatMap((band) =>
+    shuffled([0, 1, 2]).map((row) => band * 3 + row),
+  );
+  const stacks = shuffled([0, 1, 2]);
+  const columns = stacks.flatMap((stack) =>
+    shuffled([0, 1, 2]).map((column) => stack * 3 + column),
+  );
+  const digits = shuffled([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  const pattern = (row, column) => (row * 3 + Math.floor(row / 3) + column) % 9;
+
+  return rows.map((row) =>
+    columns.map((column) => digits[pattern(row, column)]),
+  );
+}
+
+export function countSolutions(board, limit = 2) {
+  const rows = Array(9).fill(0);
+  const columns = Array(9).fill(0);
+  const boxes = Array(9).fill(0);
+
+  for (let row = 0; row < 9; row += 1) {
+    for (let column = 0; column < 9; column += 1) {
+      const value = board[row][column];
+      if (value === 0) continue;
+      if (!Number.isInteger(value) || value < 1 || value > 9) return 0;
+
+      const bit = 1 << value;
+      const box = Math.floor(row / 3) * 3 + Math.floor(column / 3);
+      if (rows[row] & bit || columns[column] & bit || boxes[box] & bit) {
+        return 0;
+      }
+      rows[row] |= bit;
+      columns[column] |= bit;
+      boxes[box] |= bit;
+    }
+  }
+
+  function search() {
+    let bestRow = -1;
+    let bestColumn = -1;
+    let bestCandidates = 0;
+    let fewestCandidates = 10;
+
+    for (let row = 0; row < 9; row += 1) {
+      for (let column = 0; column < 9; column += 1) {
+        if (board[row][column] !== 0) continue;
+        const box = Math.floor(row / 3) * 3 + Math.floor(column / 3);
+        const candidates =
+          0x3fe & ~(rows[row] | columns[column] | boxes[box]);
+        const candidateCount = candidates.toString(2).replaceAll("0", "").length;
+        if (candidateCount === 0) return 0;
+        if (candidateCount < fewestCandidates) {
+          bestRow = row;
+          bestColumn = column;
+          bestCandidates = candidates;
+          fewestCandidates = candidateCount;
+          if (candidateCount === 1) break;
+        }
+      }
+      if (fewestCandidates === 1) break;
+    }
+
+    if (bestRow === -1) return 1;
+
+    let solutions = 0;
+    const box = Math.floor(bestRow / 3) * 3 + Math.floor(bestColumn / 3);
+    for (let value = 1; value <= 9; value += 1) {
+      const bit = 1 << value;
+      if (!(bestCandidates & bit)) continue;
+
+      board[bestRow][bestColumn] = value;
+      rows[bestRow] |= bit;
+      columns[bestColumn] |= bit;
+      boxes[box] |= bit;
+      solutions += search();
+      board[bestRow][bestColumn] = 0;
+      rows[bestRow] ^= bit;
+      columns[bestColumn] ^= bit;
+      boxes[box] ^= bit;
+      if (solutions >= limit) return solutions;
+    }
+    return solutions;
+  }
+
+  return search();
+}
+
+export function generatePuzzle(difficulty) {
+  if (!Object.hasOwn(DIFFICULTY_SETTINGS, difficulty)) {
+    throw new Error(`Unknown Sudoku difficulty: ${difficulty}`);
+  }
+  const settings = DIFFICULTY_SETTINGS[difficulty];
+
+  const solution = createSolution();
+  const givens = solution.map((row) => [...row]);
+  const cells = shuffled(Array.from({ length: 81 }, (_, index) => index));
+  let clueCount = 81;
+
+  for (const cell of cells) {
+    if (clueCount <= settings.targetClues) break;
+    const row = Math.floor(cell / 9);
+    const column = cell % 9;
+    const value = givens[row][column];
+    givens[row][column] = 0;
+    if (countSolutions(givens) === 1) {
+      clueCount -= 1;
+    } else {
+      givens[row][column] = value;
+    }
+  }
+
+  return {
+    id: [
+      "generated",
+      difficulty.toLowerCase(),
+      Date.now().toString(36),
+      Math.random().toString(36).slice(2, 8),
+    ].join("-"),
+    name: settings.name,
+    difficulty,
+    givens,
+    solution,
+  };
+}
+
 export function createBoard(puzzle) {
   return puzzle.givens.map((row) => [...row]);
 }
