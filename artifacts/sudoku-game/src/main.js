@@ -1,4 +1,10 @@
-import { createBoard, findConflicts, isSolved, PUZZLES } from "./lib/sudoku.js";
+import {
+  createBoard,
+  findConflicts,
+  generatePuzzle,
+  isSolved,
+  PUZZLES,
+} from "./lib/sudoku.js";
 import { readSavedGame, writeSavedGame } from "./lib/game-storage.js";
 import "./index.css";
 
@@ -14,7 +20,7 @@ let saveNotice = {
 const restoredGame =
   restoreResult.status === "restored" ? restoreResult.game : null;
 
-let puzzle = restoredGame?.puzzle ?? PUZZLES[0];
+let puzzle = restoredGame?.puzzle ?? generatePuzzle("Easy");
 let board = restoredGame?.board ?? createBoard(puzzle);
 let selected = restoredGame?.selected ?? null;
 let seconds = restoredGame?.seconds ?? 0;
@@ -72,6 +78,7 @@ function saveCurrentGame() {
   const wasUnavailable = !storageAvailable;
   const saved = writeSavedGame(() => window.localStorage, {
     puzzleId: puzzle.id,
+    puzzle,
     board,
     selected,
     seconds,
@@ -142,16 +149,16 @@ function renderBoard() {
 }
 
 function renderPuzzlePicker() {
-  return PUZZLES.map(
-    (item, index) => `
+  return ["Easy", "Medium", "Hard"].map(
+    (difficulty, index) => `
       <button
         type="button"
-        class="puzzle-choice ${item.id === puzzle.id ? "is-active" : ""}"
-        aria-pressed="${item.id === puzzle.id}"
-        data-puzzle-id="${item.id}"
-        data-testid="puzzle-choice-${item.id}"
+        class="puzzle-choice ${difficulty === puzzle.difficulty ? "is-active" : ""}"
+        aria-pressed="${difficulty === puzzle.difficulty}"
+        data-difficulty="${difficulty}"
+        data-testid="puzzle-choice-${difficulty.toLowerCase()}-01"
       >
-        ${item.difficulty} <span aria-hidden="true">·</span> ${index + 1}
+        ${difficulty} <span aria-hidden="true">·</span> ${index + 1}
       </button>
     `,
   ).join("");
@@ -349,8 +356,7 @@ function resetTo(nextPuzzle) {
 }
 
 function startFresh() {
-  const index = PUZZLES.findIndex((item) => item.id === puzzle.id);
-  resetTo(PUZZLES[(index + 1) % PUZZLES.length]);
+  resetTo(generatePuzzle(puzzle.difficulty));
 }
 
 function handleClick(event) {
@@ -364,12 +370,9 @@ function handleClick(event) {
     return;
   }
 
-  const puzzleChoice = event.target.closest("[data-puzzle-id]");
+  const puzzleChoice = event.target.closest("[data-difficulty]");
   if (puzzleChoice) {
-    const nextPuzzle = PUZZLES.find(
-      (item) => item.id === puzzleChoice.dataset.puzzleId,
-    );
-    if (nextPuzzle) resetTo(nextPuzzle);
+    resetTo(generatePuzzle(puzzleChoice.dataset.difficulty));
     return;
   }
 
