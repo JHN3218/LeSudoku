@@ -166,6 +166,7 @@ button:focus-visible { outline: 3px solid hsl(var(--accent) / .62); outline-offs
 .board {
   display: grid;
   grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-template-rows: repeat(9, minmax(0, 1fr));
   aspect-ratio: 1;
   overflow: hidden;
   border: 2px solid hsl(var(--foreground) / .75);
