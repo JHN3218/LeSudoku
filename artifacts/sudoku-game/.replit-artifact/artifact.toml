@@ -12,10 +12,10 @@ paths = [ "/" ]
 localPort = 19093
 
 [services.development]
-run = "pnpm --filter @workspace/sudoku-game run dev"
+run = "node artifacts/sudoku-game/serve.mjs"
 
 [services.production]
-build = [ "pnpm", "--filter", "@workspace/sudoku-game", "run", "build" ]
+build = [ "node", "artifacts/sudoku-game/build.mjs" ]
 serve = "static"
 publicDir = "artifacts/sudoku-game/dist/public"
 
