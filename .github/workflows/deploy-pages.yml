@@ -3,7 +3,7 @@ name: Deploy Sudoku to GitHub Pages
 on:
   push:
     branches:
-      - main
+      - dependency-free-sudoku-a1dba7
   workflow_dispatch:
 
 permissions:
