@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - dependency-free-sudoku-a1dba7
   workflow_dispatch:
 
 permissions:
@@ -21,22 +22,12 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 10
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: pnpm
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
       - name: Build Sudoku app
-        run: pnpm --filter @workspace/sudoku-game build
-        env:
-          BASE_PATH: /LeSudoku/
-          PORT: 4173
+        run: node artifacts/sudoku-game/build.mjs
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

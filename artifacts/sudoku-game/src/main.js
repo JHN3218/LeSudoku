@@ -6,7 +6,6 @@ import {
   PUZZLES,
 } from "./lib/sudoku.js";
 import { readSavedGame, writeSavedGame } from "./lib/game-storage.js";
-import "./index.css";
 
 const root = document.getElementById("root");
 const restoreResult = readSavedGame(() => window.localStorage, PUZZLES);
